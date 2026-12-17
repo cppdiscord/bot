@@ -36,10 +36,10 @@ void cmd::handleProjectHintButton(dpp::cluster& bot, const dpp::button_click_t& 
 
 void cmd::projectCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
 {
-    static int index = 0;
-
+    static std::size_t index{};
+    
     std::ifstream projectFile("res/project.json");
-    if (!projectFile.is_open())
+    [[unlikely]] if (!projectFile.is_open())
     {
         event.reply("Failed to open project file.");
         return;
@@ -56,7 +56,7 @@ void cmd::projectCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
         return;
     }
 
-    if (!data.contains("projects") || !data["projects"].is_array())
+    [[unlikely]] if (!data.contains("projects") || !data["projects"].is_array())
     {
         event.reply("Invalid project data.");
         return;
@@ -69,7 +69,7 @@ void cmd::projectCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
     }
 
     const auto& project = data["projects"][index];
-    if (!project.contains("title") || !project.contains("description"))
+    [[unlikely]] if (!project.contains("title") || !project.contains("description"))
     {
         event.reply("Project data is missing required fields.");
         return;

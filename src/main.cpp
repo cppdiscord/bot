@@ -1,12 +1,18 @@
+#include <filesystem>
 #include <iostream>
+#include <format>
+#include <string>
 #include <vector>
 #include <fstream>
 #include <dpp/dpp.h>
-
+#include <stdexcept>
+#include <algorithm>
 #include "commands/commands.h"
 #include "globals/globals.h"
 #include "utils/suggestion/suggestion.h"
 #include "utils/moderation/moderation.h"
+#include <execution>
+#include <yaml-cpp/yaml.h>
 
 using json = nlohmann::json;
 
@@ -23,28 +29,28 @@ std::vector<cmdStruct> cmdList = {
 
 int main()
 {
-    std::ifstream configFile("config.json");
-    json config = json::parse(configFile);
-
+    YAML::Node config = YAML::LoadFile("config.yaml");
     std::string globalsConfigError;
-    if (!globals::loadFromConfig(config, globalsConfigError))
+    
+    [[unlikely]] if (!globals::loadFromConfig(config, globalsConfigError))
     {
-        std::cerr << "[!] Invalid configuration: " << globalsConfigError << std::endl;
+	std::cerr << std::format("[!] Invalid configuration: {}\n", globalsConfigError);
         return 1;
     }
 
-    dpp::cluster bot(config["token"], dpp::i_default_intents | dpp::i_message_content);
+    dpp::cluster bot(config["token"].as<std::string>(), dpp::i_default_intents | dpp::i_message_content);
     ModerationService moderationService(bot);
 
     bot.on_ready([&bot](const dpp::ready_t& event) {
-        std::cout << "[!] Bot ready" << std::endl;
+        std::cout << "[!] Bot ready\n";
         bot.set_presence(dpp::presence(dpp::presence_status::ps_online, dpp::activity_type::at_watching, "cppdiscord.com"));
 
-        if (dpp::run_once<struct bulkRegister>())
+        [[likely]] if (dpp::run_once<struct bulkRegister>())
         {
             std::vector<dpp::slashcommand> slashcommands;
-            for (const auto& item : cmdList)
-            {
+
+	    std::for_each(std::execution::par_unseq, cmdList.begin(), cmdList.end(), [&](auto& item)
+     	    {
                 dpp::slashcommand slashCommand;
                 slashCommand.set_name(item.name);
                 slashCommand.set_description(item.desc);
@@ -55,22 +61,23 @@ int main()
 
                 if (item.permissions)
                     slashCommand.set_default_permissions(dpp::permission(item.permissions));
-
+	
                 slashcommands.push_back(slashCommand);
-            }
+            });
+
             bot.global_bulk_command_create(slashcommands);
         }
     });
 
     bot.on_slashcommand([&bot](const dpp::slashcommand_t& event) {
-        for (const auto& item : cmdList)
+ 	std::for_each(std::execution::par_unseq, cmdList.begin(), cmdList.end(), [&](const auto& item)
         {
-            if (item.name == event.command.get_command_name())
+            [[likely]] if (item.name == event.command.get_command_name())
             {
                 item.function(bot, event);
                 return;
             }
-        }
+        });
     });
 
     bot.on_message_create([&bot, &moderationService](const dpp::message_create_t& event) {
@@ -79,7 +86,7 @@ int main()
 
         const dpp::channel* channel = dpp::find_channel(event.msg.channel_id);
 
-        if (channel && channel->name == "suggestions")
+        [[likely]] if (channel && channel->name == "suggestions")
             utils::suggestion::createSuggestion(bot, event);
     });
 
@@ -93,7 +100,7 @@ int main()
     });
 
     bot.on_form_submit([&bot](const dpp::form_submit_t& event) {
-        if (event.custom_id == "editModal")
+        [[likely]] if (event.custom_id == "editModal")
             utils::suggestion::showSuggestionEditModal(bot, event);
     });
 

@@ -3,6 +3,8 @@
 
 #include <dpp/snowflake.h>
 #include <string>
+#include <yaml-cpp/node/node.h>
+#include <yaml-cpp/yaml.h>
 
 namespace globals
 {
@@ -17,7 +19,7 @@ namespace globals
      * @param error Output error message when loading fails.
      * @return true when all required IDs were loaded successfully.
      */
-    bool loadFromConfig(const nlohmann::json& config, std::string& error);
+    bool loadFromConfig(const YAML::Node& config, std::string& error);
 
     namespace emoji
     {

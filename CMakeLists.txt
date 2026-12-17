@@ -32,6 +32,14 @@ else()
 endif()
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/src/res DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
+
+FetchContent_Declare(
+  yaml-cpp
+  GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
+)
+FetchContent_MakeAvailable(yaml-cpp)
+
+
 add_executable(bot
 	src/main.cpp
 
@@ -58,4 +66,7 @@ add_executable(bot
 	src/utils/moderation/moderation.h
 )
 
-target_link_libraries(bot PRIVATE dpp::dpp)
+target_link_libraries(bot PRIVATE 
+			dpp::dpp
+			yaml-cpp::yaml-cpp
+		     )
