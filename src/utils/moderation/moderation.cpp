@@ -1,41 +1,49 @@
 #include "moderation.h"
 #include "../../globals/globals.h"
-
+#include <algorithm>
+#include <execution>
 #include "blocked_extension.h"
 
 ModerationService::ModerationService(dpp::cluster& bot) : bot(bot) {}
 
 void ModerationService::cleanupOldEntries(const std::chrono::steady_clock::time_point& now)
 {
-    const auto threshold = now - cleanupThreshold;
+    const auto threshold = now - cleanupThreshold;	
+       
+    std::erase_if(state, 
+	[&](const auto& entry)
+    	{
+        	return entry.second.lastPostTime < threshold;
+    	}
+    );
 
-    std::erase_if(state, [&](const auto& entry)
-    {
-        return entry.second.lastPostTime < threshold;
-    });
 }
 
 std::string ModerationService::makeMessageSignature(const dpp::message& msg)
 {
     std::string signature = msg.content;
 
-    for (const auto& att : msg.attachments)
-    {
-        signature += '|';
-        signature += att.filename;
-        signature += '|';
-        signature += std::to_string(att.size);
-    }
-
-    for (const auto& emb : msg.embeds)
-    {
-        signature += '|';
-        signature += emb.title;
-        signature += '|';
-        signature += emb.description;
-        signature += '|';
-        signature += emb.url;
-    }
+    std::for_each(std::execution::par_unseq, msg.attachments.begin(), msg.attachments.end(), 
+       [&signature](const auto& att)
+       {
+        	signature += '|';
+        	signature += att.filename;
+        	signature += '|';
+  	        signature += std::to_string(att.size);
+       }
+    );
+    
+    std::for_each(std::execution::par_unseq, msg.embeds.begin(), msg.embeds.end(),
+  	[&signature](const auto& emb)
+	{
+		signature += '|';
+		signature += emb.title;
+		signature += '|';
+		signature += emb.description;
+		signature += '|';
+		signature += emb.url;
+    	}
+    );
 
     return signature;
 }
@@ -43,18 +51,16 @@ std::string ModerationService::makeMessageSignature(const dpp::message& msg)
 bool ModerationService::hasBlockedAttachment(const dpp::message& msg)
 {
     return std::any_of(
-        msg.attachments.begin(), msg.attachments.end(),
+        std::execution::par_unseq, msg.attachments.begin(), msg.attachments.end(),
         [](const dpp::attachment& att) { return moderation::hasBlockedExtension(att.filename); });
 }
 
 bool ModerationService::handleMessage(const dpp::message_create_t& event)
 {
-    if (event.msg.author.is_bot())
-        return false;
 
-    if (event.msg.content.empty() &&
-        event.msg.attachments.empty() &&
-        event.msg.embeds.empty())
+    [[unlikely]] if (event.msg.author.is_bot() || (event.msg.content.empty() &&
+        		 	      event.msg.attachments.empty() &&
+        			      event.msg.embeds.empty()))
         return false;
 
     if (hasBlockedAttachment(event.msg))
@@ -103,7 +109,7 @@ bool ModerationService::handleMessage(const dpp::message_create_t& event)
             userState.messages.push_back({currentChannel, event.msg.id});
 
         const std::size_t count = userState.messages.size();
-
+	
         if (count == 2)
         {
             warn = true;
@@ -131,10 +137,12 @@ bool ModerationService::handleMessage(const dpp::message_create_t& event)
 
     if (jail)
     {
-        for (const auto& m : toDelete)
-        {
-            bot.message_delete(m.messageId, m.channelId);
-        }
+	std::for_each(std::execution::par_unseq, toDelete.begin(), toDelete.end(), 
+	    [&](const auto& m)
+	    {
+            	bot.message_delete(m.messageId, m.channelId);
+            }
+	);
 
         bot.guild_member_add_role(
             event.msg.guild_id,

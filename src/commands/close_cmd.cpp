@@ -8,6 +8,7 @@
 
 void cmd::closeCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
 {
+    
     if (event.command.channel.get_type() == dpp::channel_type::CHANNEL_PUBLIC_THREAD)
     {
         bot.thread_get(event.command.channel_id, [&bot, event](const dpp::confirmation_callback_t& callback) {
@@ -42,14 +43,14 @@ void cmd::closeCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
         event.reply(dpp::message("Closed ticket!"));
 
         bot.channel_get(event.command.channel.id, [&bot, event](const dpp::confirmation_callback_t& callback) {
-            if (!callback.is_error())
+            [[likely]] if (!callback.is_error())
             {
                 dpp::channel ticketChannel = std::get<dpp::channel>(callback.value);
                 std::vector<dpp::permission_overwrite> overwrites = ticketChannel.permission_overwrites;
-
+		
                 for (const auto& overwrite : overwrites)
                 {
-                    if (overwrite.type == dpp::overwrite_type::ot_member)
+                    [[likely]] if (overwrite.type == dpp::overwrite_type::ot_member)
                     {
                         bot.channel_edit_permissions(ticketChannel, overwrite.id, 0, dpp::p_view_channel, true);
                     }

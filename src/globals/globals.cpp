@@ -1,30 +1,35 @@
 #include "globals.h"
-
+#include <format>
+#include "snowflake.h"
+#include <array>
 #include <cstdint>
-#include <dpp/nlohmann/json.hpp>
+#include <string>
+#include <yaml-cpp/node/node.h>
+#include <yaml-cpp/node/type.h>
+#include <yaml-cpp/yaml.h>
 
 namespace
 {
-    bool parseSnowflake(const nlohmann::json& config, const char* key, dpp::snowflake& out)
+    bool parseSnowflake(const YAML::Node config, const char* key, dpp::snowflake& out)
     {
-        if (!config.contains(key))
+
+	[[unlikely]] if (!config[key].IsDefined())
             return false;
 
-        const auto& value = config.at(key);
+        
+	const auto& value = config[key];
+	switch (value.Type())
+	{	
+		
+		[[likely]] case YAML::NodeType::Scalar:
+		     out = value.Tag() == "?" ? dpp::snowflake(value.as<std::uint64_t>()) 
+		       		     	      : dpp::snowflake(value.as<std::string>());
+		     return true;
+		[[unlikely]] default:
+		    return false;
 
-        if (value.is_string())
-        {
-            out = dpp::snowflake(value.get<std::string>());
-            return true;
-        }
+	}
 
-        if (value.is_number_unsigned() || value.is_number_integer())
-        {
-            out = dpp::snowflake(value.get<uint64_t>());
-            return true;
-        }
-
-        return false;
     }
 }
 
@@ -53,50 +58,21 @@ namespace globals
         dpp::snowflake jailId{};
     }
 
-    bool loadFromConfig(const nlohmann::json& config, std::string& error)
+    bool loadFromConfig(const YAML::Node& config, std::string& error)
     {
-        if (!parseSnowflake(config, "emoji_yes_id", emoji::yes))
-        {
-            error = "Missing or invalid config key: emoji_yes_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "emoji_no_id", emoji::no))
-        {
-            error = "Missing or invalid config key: emoji_no_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "channel_rules_id", channel::rulesId))
-        {
-            error = "Missing or invalid config key: channel_rules_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "channel_jail_id", channel::jailId))
-        {
-            error = "Missing or invalid config key: channel_jail_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "category_ticket_id", category::ticketId))
-        {
-            error = "Missing or invalid config key: category_ticket_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "role_staff_id", role::staffId))
-        {
-            error = "Missing or invalid config key: role_staff_id";
-            return false;
-        }
-
-        if (!parseSnowflake(config, "role_jail_id", role::jailId))
-        {
-            error = "Missing or invalid config key: role_jail_id";
-            return false;
-        }
-
-        return true;
+	static std::array<std::pair<const char*, dpp::snowflake>, 5> snowflakes = {{{"emoji_yes_id", emoji::yes}, {"emoji_no_id", emoji::no}, 
+										   {"channel_rules_id", channel::rulesId}, 
+										   {"channel_jail_id", channel::jailId}, 
+										   {"category_ticket_id", channel::jailId}}};
+		
+	for (auto& [str, snowflake] : snowflakes){
+		[[unlikely]] if (!parseSnowflake(config, str, snowflake))
+		{
+		    error = std::format("Missing or invalid config key: {}", str);
+		    return false;		    
+		}
+	}
+        
+	return true;
     }
 }

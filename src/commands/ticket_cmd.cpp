@@ -21,9 +21,9 @@ void cmd::ticketCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
         .set_permission_overwrite(globals::role::staffId, dpp::overwrite_type::ot_role, ticketPerms, 0);
 
     const dpp::command_interaction cmdData = event.command.get_command_interaction();
-    if (!cmdData.options.empty())
+    [[likely]] if (!cmdData.options.empty())
     {
-        if (const auto option = cmdData.options[0]; option.type == dpp::co_user)
+        [[likely]] if (const auto option = cmdData.options[0]; option.type == dpp::co_user)
         {
             const auto participantId = std::get<dpp::snowflake>(option.value);
             ticketChannel.set_permission_overwrite(participantId, dpp::overwrite_type::ot_member,ticketPerms, 0);
@@ -31,7 +31,7 @@ void cmd::ticketCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
     }
 
     bot.channel_create(ticketChannel, [&bot, event](const dpp::confirmation_callback_t& callback) {
-        if (!callback.is_error())
+        [[likely]] if (!callback.is_error())
         {
             const auto ticketChannel = std::get<dpp::channel>(callback.value);
             const auto pingMessage = dpp::message(ticketChannel.id, event.command.get_issuing_user().get_mention() + " opened this ticket.");

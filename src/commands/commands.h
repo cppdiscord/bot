@@ -1,6 +1,7 @@
 #ifndef COMMANDS_H
 #define COMMANDS_H
 
+#include <filesystem>
 #include <list>
 #include <dpp/dpp.h>
 #include <dpp/cluster.h>
@@ -79,7 +80,7 @@ namespace cmd
          * @param index
          * @return content of next line
          */
-        std::string readFileLine(const std::string& path, int& index);
+        std::string readFileLine(const std::filesystem::path& path, int& index);
     }
 }
 

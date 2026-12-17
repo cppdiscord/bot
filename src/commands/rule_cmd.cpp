@@ -1,6 +1,6 @@
 #include "commands.h"
 #include "../globals/globals.h"
-
+#include <cstddef>
 #include <dpp/appcommand.h>
 #include <dpp/dpp.h>
 #include <dpp/channel.h>
@@ -29,12 +29,13 @@ void cmd::ruleCommand(dpp::cluster& bot, const dpp::slashcommand_t& event)
 
     const auto option = cmdData.options[0];
 
+    [[unlikely]]
     if (option.type != dpp::co_integer)
         return; // should never happen
 
     const auto index = std::get<std::int64_t>(option.value);
 
-    if ((index < 1 || index > rules.size()))
+    [[unlikely]] if (index < 1 || static_cast<std::size_t>(index) > rules.size())
         return event.reply(dpp::message("Rule number " + std::to_string(index) + " does not exist. Visit <#" + globals::channel::rulesId.str() + "> to see all available rules.").set_flags(dpp::m_ephemeral));
 
     const std::string& rule = rules.at(index-1);
